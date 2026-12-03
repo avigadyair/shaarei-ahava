@@ -57,9 +57,15 @@ main.wide{grid-template-columns:minmax(0,1fr)}main.wide .stage{display:none}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:16px}
 .card{background:light-dark(#fff,#241c1b);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .card .th{aspect-ratio:4/3;background:#ede9df center/contain no-repeat;display:flex;align-items:center;justify-content:center;font:400 34px "Gveret Levin",cursive;color:#8a6a60}
-.card .nm{padding:10px 12px 4px;font-size:15px;overflow-wrap:anywhere}
+.card .nm{padding:10px 12px 4px;font-size:15px;overflow-wrap:anywhere;flex:1}
 .card .acts{display:flex;gap:6px;padding:8px 10px 12px;flex-wrap:wrap}
 .card .acts button{flex:1 1 0;padding:6px 8px}.card .acts button[data-ddel]{flex:0 0 44px}
+.send{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.send .lab{font-size:14px;color:var(--soft);margin-bottom:6px}
+.send .btns{display:flex;gap:8px;flex-wrap:wrap}.send .btns .btn{padding:10px 18px;font-size:16px}
+.pick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.sent{list-style:none;padding:0;margin:10px 0 0}.sent li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
+.sent li span{flex:1 1 180px}.sent li .mini{min-height:38px}
 .attach{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
 .attach .chk{margin:4px 0}
 .paperwrap{width:100%;aspect-ratio:794/1123;position:relative;border-radius:6px;overflow:hidden;box-shadow:0 18px 40px -18px rgba(60,30,25,.45),0 2px 6px rgba(60,30,25,.12)}
@@ -110,27 +116,38 @@ table.items td.ds{text-align:right}
       <label class="f"><span>מספר</span><input id="p-no" inputmode="numeric"></label>
       <label class="f"><span>תאריך</span><input type="date" id="p-date"></label>
     </div>
-    <div class="row"><label class="f"><span>לכבוד (לקוח / ארגון)</span><input id="p-to" placeholder="למשל: מחלקת דת בית אל"></label><label class="f"><span>ח.פ / ע.ר (לא חובה)</span><input id="p-hp" inputmode="numeric"></label></div>
+    <div class="pick" data-native hidden><button type="button" class="mini" data-pick="pay">בחירה מאנשי הקשר</button></div>
+    <div class="row"><label class="f"><span>לכבוד (לקוח / ארגון)</span><input id="p-to" list="clients" placeholder="למשל: מחלקת דת בית אל"></label><label class="f"><span>ח.פ / ע.ר (לא חובה)</span><input id="p-hp" inputmode="numeric"></label></div>
     <div class="row">
       <label class="f"><span>איש/אשת קשר</span><input id="p-contact"></label>
       <label class="f"><span>טלפון</span><input id="p-tel" inputmode="tel"></label>
     </div>
+    <label class="f"><span>מייל (לא חובה)</span><input id="p-mail" type="email" inputmode="email"></label>
+    <datalist id="clients"></datalist><datalist id="brides"></datalist>
     <div class="f"><span style="font-size:14px;color:var(--soft)">עבור (פירוט וסכום)</span></div>
     <div class="items" id="p-items"></div>
     <button type="button" class="mini" id="p-add">+ שורה נוספת</button>
     <div class="total"><span>סה"כ לתשלום</span><b id="p-total">0 ₪</b></div>
+    <div class="attach" id="p-attach"><div class="lab" style="font-size:14px;color:var(--soft)">לצרף תעודות (עמודים נוספים בקובץ)</div><div id="p-attlist" data-k="attach_pay"></div></div>
     <label class="f"><span>הערה (לא חובה)</span><textarea id="p-note" placeholder="למשל: נא לשלם עד סוף החודש"></textarea></label>
     <label class="chk"><input type="checkbox" id="p-bank" checked> להציג פרטי העברה בנקאית</label>
     <p class="hint" id="p-nobank" hidden>כדי שפרטי הבנק יופיעו – ממלאים אותם פעם אחת בלשונית "הפרטים שלי".</p>
     <label class="chk"><input type="checkbox" id="p-bit"> להציג תשלום בביט / פייבוקס</label>
-    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-share hidden>שיתוף (וואטסאפ, מייל…)</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
+    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
     <p class="msg" aria-live="polite"></p>
+    <div class="send"><div class="lab">שליחה</div><div class="btns"><button type="button" class="btn alt" data-send="wa">וואטסאפ</button><button type="button" class="btn alt" data-send="mail">מייל</button><button type="button" class="btn alt" data-share hidden>שיתוף אחר…</button></div>
+      <div class="lab" style="margin-top:12px">נשלחו לאחרונה</div><ul class="sent" data-sent="pay"></ul></div>
   </form>
 
   <form class="panel" id="f-cert" autocomplete="off" hidden>
     <h2>אישור הדרכת כלה</h2>
     <label class="f"><span>תאריך האישור</span><input type="date" id="c-date"></label>
-    <label class="f"><span>שם הכלה</span><input id="c-name"></label>
+    <div class="pick" data-native hidden><button type="button" class="mini" data-pick="cert">בחירה מאנשי הקשר</button></div>
+    <label class="f"><span>שם הכלה</span><input id="c-name" list="brides"></label>
+    <div class="row">
+      <label class="f"><span>טלפון (לשליחה)</span><input id="c-tel" inputmode="tel"></label>
+      <label class="f"><span>מייל (לשליחה)</span><input id="c-mail" type="email" inputmode="email"></label>
+    </div>
     <div class="row">
       <label class="f"><span>ת.ז (לא חובה)</span><input id="c-id" inputmode="numeric"></label>
       <label class="f"><span>תאריך לידה (לא חובה)</span><input id="c-birth" placeholder="13.05.2000"></label>
@@ -145,14 +162,16 @@ table.items td.ds{text-align:right}
     <label class="f"><span>כפי שיופיע באישור</span><input id="c-wedh"></label>
     <p class="hint">התאריך העברי מתמלא לבד. חתונה בערב? אפשר לתקן ידנית.</p>
     <label class="f"><span>הערה (לא חובה)</span><textarea id="c-note"></textarea></label>
-    <div class="attach" id="c-attach" hidden><div class="lab" style="font-size:14px;color:var(--soft)">לצרף תעודות כעמודים נוספים בקובץ</div><div id="c-attlist"></div></div>
-    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-share hidden>שיתוף (וואטסאפ, מייל…)</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
+    <div class="attach" id="c-attach"><div class="lab" style="font-size:14px;color:var(--soft)">לצרף תעודות (עמודים נוספים בקובץ)</div><div id="c-attlist" data-k="attach_cert"></div></div>
+    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
     <p class="msg" aria-live="polite"></p>
+    <div class="send"><div class="lab">שליחה</div><div class="btns"><button type="button" class="btn alt" data-send="wa">וואטסאפ</button><button type="button" class="btn alt" data-send="mail">מייל</button><button type="button" class="btn alt" data-share hidden>שיתוף אחר…</button></div>
+      <div class="lab" style="margin-top:12px">נשלחו לאחרונה</div><ul class="sent" data-sent="cert"></ul></div>
   </form>
 
   <form class="panel" id="f-docs" autocomplete="off" hidden>
     <h2>התעודות שלי</h2>
-    <p class="hint" style="margin:0 0 12px">תעודות ההסמכה – לשליחה ללקוחות ולצירוף לאישורי הדרכה. נשמרות במכשיר הזה.</p>
+    <p class="hint" style="margin:0 0 12px">תעודות ההסמכה – לשליחה ולצירוף לדרישות תשלום ולאישורי הדרכה. תעודות שמוסיפים כאן נשמרות במכשיר הזה.</p>
     <label class="drop"><input type="file" id="d-file" accept="image/*,application/pdf" multiple><b>+ הוספת תעודה</b><span>תמונה או PDF</span></label>
     <div class="grid" id="d-grid"></div>
     <p class="msg" aria-live="polite"></p>
@@ -169,6 +188,7 @@ table.items td.ds{text-align:right}
     <div class="row"><label class="f"><span>חשבון</span><input id="s-acc"></label><label class="f"><span>מספר לביט/פייבוקס</span><input id="s-bit"></label></div>
     <label class="f"><span>חתימה (תמונה, לא חובה)</span><input type="file" id="s-sig" accept="image/*"></label>
     <img id="s-sigimg" class="sig" alt="" hidden><button type="button" class="mini" id="s-sigdel" hidden>הסרת החתימה</button>
+    <details><summary>לקוחות וכלות שמורים</summary><ul class="hist" id="clist"></ul></details>
     <details><summary>מסמכים אחרונים</summary><ul class="hist" id="hist"></ul></details>
   </form>
 </section>
@@ -206,7 +226,7 @@ const todayV=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMon
 const money=n=>(Math.round(n*100)/100).toLocaleString('he-IL')+' ₪';
 
 /* ---------- forms ---------- */
-const PAYF=['p-no','p-date','p-to','p-hp','p-contact','p-tel','p-note'],CERTF=['c-date','c-name','c-id','c-birth','c-hours','c-psak','c-end','c-endh','c-wed','c-wedh','c-note'];
+const PAYF=['p-no','p-date','p-to','p-hp','p-contact','p-tel','p-mail','p-note'],CERTF=['c-date','c-name','c-tel','c-mail','c-id','c-birth','c-hours','c-psak','c-end','c-endh','c-wed','c-wedh','c-note'];
 let items=[{d:'',a:''}];
 function drawItems(){$('p-items').innerHTML=items.map((it,i)=>`<div class="it"><input data-i="${i}" data-k="d" value="${esc(it.d)}" placeholder="תיאור (הרצאה, סדנה, ליווי…)" aria-label="תיאור"><input data-i="${i}" data-k="a" value="${esc(it.a)}" inputmode="decimal" placeholder="סכום" aria-label="סכום"><button type="button" data-del="${i}" aria-label="מחיקת שורה">✕</button></div>`).join('')}
 $('p-items').addEventListener('input',e=>{const t=e.target;if(t.dataset.i){items[+t.dataset.i][t.dataset.k]=t.value;render()}});
@@ -251,7 +271,8 @@ function certHTML(){
   ${v('c-note')?`<div style="font-size:15px">${esc(v('c-note')).replace(/\n/g,'<br>')}</div>`:''}
   <div style="font-size:15px;margin-top:6px">${esc(S.cred)}</div></div>`+sign()}
 function fit(page){const b=page.querySelector('#fit');if(!b)return;let fs=b.classList.contains('cert')?18:17;b.style.fontSize=fs+'px';while(b.scrollHeight>b.clientHeight+2&&fs>12){fs-=.5;b.style.fontSize=fs+'px'}}
-function render(){const h=view==='cert'?certHTML():payHTML();for(const p of[$('view'),$('print')]){p.innerHTML=h;fit(p)}$('p-total').textContent=money(total());$('p-nobank').hidden=!!S.acc;scale()}
+let renderV=0;
+function render(){renderV++;const h=view==='cert'?certHTML():payHTML();for(const p of[$('view'),$('print')]){p.innerHTML=h;fit(p)}$('p-total').textContent=money(total());$('p-nobank').hidden=!!S.acc;scale()}
 function scale(){const w=$('wrap').clientWidth;$('view').style.transform=`scale(${w/794})`}
 new ResizeObserver(scale).observe($('wrap'));
 
@@ -282,24 +303,27 @@ async function shareFile(blob,name,mime){
 const idb=(()=>{let p;const open=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('sha',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
   const tx=async(mode,fn)=>{const db=await open();return new Promise((ok,no)=>{const t=db.transaction('docs',mode),st=t.objectStore('docs'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
   return{all:()=>tx('readonly',s=>s.getAll()),put:d=>tx('readwrite',s=>s.put(d)),del:id=>tx('readwrite',s=>s.delete(id))}})();
-let DOCS=[];const urls=new Map();
-const docUrl=d=>{if(!urls.has(d.id))urls.set(d.id,URL.createObjectURL(d.blob));return urls.get(d.id)};
-async function loadDocs(){try{DOCS=(await idb.all()).sort((a,b)=>a.added-b.added)}catch(e){DOCS=[]}drawDocs();drawAttach()}
+const BUILTIN=[['b1','ייעוץ זוגי ומשפחתי – מכון ריין'],['b2','הכשרת מדריכות כלות – מרכז פוע"ה'],['b3','הלכות טהרת המשפחה והכשרת מדריכות כלות – אלון מורה'],['b4','דיפלומה באיפור מקצועי – יוסי ביטון'],['b5','NLP Coaching – מכון ההכשרות'],['b6','NLP Practitioner – אנגלית'],['b7','NLP Practitioner – עברית']].map(([id,name],i)=>({id,name,builtin:true,src:['certs/cert1.jpg','certs/cert2.jpg','certs/cert3.jpg','certs/cert4.jpg','certs/cert5.jpg','certs/cert6.jpg','certs/cert7.jpg'][i],type:'image/jpeg',ext:'.jpg'}));
+let DOCS=[...BUILTIN];const urls=new Map();
+const docUrl=d=>{if(d.src)return d.src;if(!urls.has(d.id))urls.set(d.id,URL.createObjectURL(d.blob));return urls.get(d.id)};
+async function docBlob(d){if(d.blob)return d.blob;const im=await loadImg(d.src),c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);return new Promise(ok=>c.toBlob(ok,'image/jpeg',.9))}
+async function loadDocs(){let mine=[];try{mine=(await idb.all()).sort((a,b)=>a.added-b.added)}catch(e){}DOCS=[...BUILTIN,...mine];drawDocs();drawAttach()}
 function drawDocs(){$('d-grid').innerHTML=DOCS.length?DOCS.map(d=>`<div class="card"><div class="th" ${d.type.startsWith('image/')?`style="background-image:url('${docUrl(d)}')"`:''}>${d.type.startsWith('image/')?'':'PDF'}</div>
-  <div class="nm">${esc(d.name)}</div><div class="acts">${canShare?`<button type="button" class="mini" data-dshare="${d.id}">שיתוף</button>`:''}<button type="button" class="mini" data-dsave="${d.id}">הורדה</button><button type="button" class="mini" data-ddel="${d.id}" aria-label="מחיקה">✕</button></div></div>`).join(''):'<p class="hint" style="grid-column:1/-1;margin:0">עדיין אין תעודות. אפשר להוסיף תמונה או PDF של כל תעודה.</p>'}
-function drawAttach(){const im=DOCS.filter(d=>d.type.startsWith('image/'));$('c-attach').hidden=!im.length;const on=store.get('attach',[]);$('c-attlist').innerHTML=im.map(d=>`<label class="chk"><input type="checkbox" data-att="${d.id}" ${on.includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}
-$('c-attlist').onchange=()=>store.set('attach',[...document.querySelectorAll('[data-att]:checked')].map(i=>i.dataset.att));
+  <div class="nm">${esc(d.name)}</div><div class="acts">${canShare?`<button type="button" class="mini" data-dshare="${d.id}">שיתוף</button>`:''}<button type="button" class="mini" data-dsave="${d.id}">הורדה</button>${d.builtin?'':`<button type="button" class="mini" data-ddel="${d.id}" aria-label="מחיקה">✕</button>`}</div></div>`).join(''):'<p class="hint" style="grid-column:1/-1;margin:0">עדיין אין תעודות. אפשר להוסיף תמונה או PDF של כל תעודה.</p>'}
+const attKey=()=>view==='cert'?'attach_cert':'attach_pay';
+function drawAttach(){const im=DOCS.filter(d=>d.type.startsWith('image/'));for(const box of[$('p-attlist'),$('c-attlist')]){const on=store.get(box.dataset.k,[]);box.innerHTML=im.map(d=>`<label class="chk"><input type="checkbox" data-att="${d.id}" ${on.includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}}
+for(const box of[$('p-attlist'),$('c-attlist')])box.addEventListener('change',e=>{e.stopPropagation();store.set(box.dataset.k,[...box.querySelectorAll('[data-att]:checked')].map(i=>i.dataset.att))});
 $('d-file').onchange=async e=>{for(const f of e.target.files){const name=f.name.replace(/\.[^.]+$/,'');await idb.put({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),name,ext:(f.name.match(/\.[^.]+$/)||[''])[0]||(f.type==='application/pdf'?'.pdf':'.jpg'),type:f.type||'application/octet-stream',blob:f,added:Date.now()})}e.target.value='';loadDocs()};
 $('d-grid').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.dshare||b.dataset.dsave||b.dataset.ddel,d=DOCS.find(x=>x.id===id);if(!d)return;
   if(b.dataset.ddel){if(b.dataset.sure){await idb.del(id);loadDocs()}else{b.dataset.sure='1';b.textContent='למחוק?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕'}},3000)}return}
-  b.disabled=true;try{const fn=(d.name+d.ext).replace(/[^\p{L}\p{N} ._-]/gu,'');if(b.dataset.dshare)await shareFile(d.blob,fn,d.type);else{await saveFile(d.blob,fn,d.type);if(!NATIVE)msg('הקובץ נשמר ✓')}}catch(err){if(err&&err.name!=='AbortError'&&err.code!=='declined')msg('לא הצלחתי – נסי שוב')}b.disabled=false};
+  b.disabled=true;try{const fn=(d.name+d.ext).replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ');const bl=await docBlob(d);if(b.dataset.dshare)await shareFile(bl,fn,d.type);else{await saveFile(bl,fn,d.type);if(!NATIVE)msg('הקובץ נשמר ✓')}}catch(err){if(err&&err.name!=='AbortError'&&err.code!=='declined')msg('לא הצלחתי – נסי שוב')}b.disabled=false};
 const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
 
 /* ---------- PDF ---------- */
 let lastPdf=null;
 function fname(){const t=view==='cert'?`אישור הדרכת כלה - ${$('c-name').value||'כלה'}`:`דרישת תשלום ${$('p-no').value} - ${$('p-to').value||'לקוח'}`;return t.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()+'.pdf'}
 async function makePdf(){await document.fonts.ready;const c=await html2canvas($('print'),{scale:2.2,backgroundColor:'#ede9df',logging:false});const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297);
-  if(view==='cert'){const on=store.get('attach',[]);for(const d of DOCS.filter(x=>on.includes(x.id)&&x.type.startsWith('image/'))){const im=await loadImg(docUrl(d)),cv=document.createElement('canvas'),k=Math.min(1,2400/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+  {const on=store.get(attKey(),[]);for(const d of DOCS.filter(x=>on.includes(x.id)&&x.type.startsWith('image/'))){const im=await loadImg(docUrl(d)),cv=document.createElement('canvas'),k=Math.min(1,2400/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
     const land=cv.width>cv.height;pdf.addPage('a4',land?'landscape':'portrait');const W=land?297:210,H=land?210:297,m=10,s=Math.min((W-2*m)/cv.width,(H-2*m)/cv.height),w=cv.width*s,h=cv.height*s;pdf.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',(W-w)/2,(H-h)/2,w,h)}}
   return pdf.output('blob')}
 function msg(t){document.querySelector(`#f-${view} .msg`).textContent=t}
@@ -307,19 +331,52 @@ async function download(btn){
   if(!window.html2canvas||!window.jspdf){msg('אין חיבור לאינטרנט – נסי שוב בעוד רגע');return}
   btn.disabled=true;msg('מכינה את הקובץ…');
   try{
-    const blob=await makePdf(),name=fname();lastPdf={blob,name,att:JSON.stringify(store.get('attach',[]))};
+    const blob=await makePdf(),name=fname();lastPdf={blob,name,att:JSON.stringify(store.get(attKey(),[]))};
     const H=store.get('hist',[]);H.unshift(Object.assign(snap(),{title:view==='cert'?$('c-name').value||'כלה':($('p-no').value+' '+($('p-to').value||'')),when:greg(new Date())}));store.set('hist',H.slice(0,25));drawHist();
-    if(view==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}
+    saveClient(kindNow());if(view==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}
     const r=await saveFile(blob,name,'application/pdf');msg(r==='native'?'נשמר בתיקיית ההורדות ✓':'הקובץ נשמר ✓')
   }catch(e){msg(e&&e.code==='declined'?'השמירה בוטלה':'משהו השתבש – נסי שוב')}
   btn.disabled=false;
 }
 async function share(btn){
-  btn.disabled=true;try{if(!lastPdf||lastPdf.name!==fname()||lastPdf.att!==JSON.stringify(store.get('attach',[])))lastPdf={blob:await makePdf(),name:fname(),att:JSON.stringify(store.get('attach',[]))};await shareFile(lastPdf.blob,lastPdf.name,'application/pdf')}catch(e){if(e&&e.name!=='AbortError')msg('השיתוף לא זמין כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
+  btn.disabled=true;try{if(!lastPdf||lastPdf.name!==fname()||lastPdf.att!==JSON.stringify(store.get(attKey(),[])))lastPdf={blob:await makePdf(),name:fname(),att:JSON.stringify(store.get(attKey(),[]))};await shareFile(lastPdf.blob,lastPdf.name,'application/pdf')}catch(e){if(e&&e.name!=='AbortError')msg('השיתוף לא זמין כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
 const canShare=NATIVE||(()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]}))&&!(window.claude&&window.claude.use)}catch(e){return false}})();
-document.querySelectorAll('[data-share]').forEach(b=>{b.hidden=!canShare;b.onclick=()=>share(b)});
+document.querySelectorAll('[data-share]').forEach(b=>{b.hidden=!canShare;b.onclick=()=>send('share',b)});
 document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>download(b));
 document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{view==='cert'?newCert():newPay();msg('')});
+
+/* ---------- clients, contacts, sending ---------- */
+const CF={pay:{name:'p-to',contact:'p-contact',tel:'p-tel',mail:'p-mail',hp:'p-hp'},cert:{name:'c-name',tel:'c-tel',mail:'c-mail',id:'c-id',birth:'c-birth'}};
+const kindNow=()=>view==='cert'?'cert':'pay';
+function saveClient(kind){const f=CF[kind],o={kind};for(const[k,i]of Object.entries(f))o[k]=$(i).value.trim();if(!o.name)return;const L=store.get('clients',[]).filter(c=>!(c.kind===kind&&c.name===o.name));L.unshift(o);store.set('clients',L.slice(0,300));drawClients()}
+function drawClients(){const L=store.get('clients',[]);$('clients').innerHTML=L.filter(c=>c.kind==='pay').map(c=>`<option value="${esc(c.name)}">`).join('');$('brides').innerHTML=L.filter(c=>c.kind==='cert').map(c=>`<option value="${esc(c.name)}">`).join('');
+  $('clist').innerHTML=L.length?L.map((c,i)=>`<li><span>${c.kind==='cert'?'כלה':'לקוח'} · ${esc(c.name)}${c.tel?' · '+esc(c.tel):''}${c.mail?' · '+esc(c.mail):''}</span><button type="button" class="mini" data-cdel="${i}">מחיקה</button></li>`).join(''):'<li>עדיין אין</li>'}
+$('clist').onclick=e=>{const b=e.target.closest('[data-cdel]');if(!b)return;const L=store.get('clients',[]);L.splice(+b.dataset.cdel,1);store.set('clients',L);drawClients()};
+function fillClient(kind){const f=CF[kind],v=$(f.name).value.trim(),c=store.get('clients',[]).find(x=>x.kind===kind&&x.name===v);if(!c)return;for(const[k,i]of Object.entries(f))if(k!=='name'&&c[k]&&!$(i).value)$(i).value=c[k];render()}
+$('p-to').addEventListener('change',()=>fillClient('pay'));$('c-name').addEventListener('change',()=>fillClient('cert'));
+window.onContact=(kind,name,phone)=>{const f=CF[kind];if(kind==='pay'){if(!$('p-to').value)$('p-to').value=name;$('p-contact').value=name}else $('c-name').value=name;if(phone)$(f.tel).value=phone;fillClient(kind);render()};
+document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>window.Android.pickContact(b.dataset.pick));
+document.querySelectorAll('[data-native]').forEach(el=>el.hidden=!(NATIVE&&window.Android.pickContact));
+const intl=t=>{let d=String(t||'').replace(/\D/g,'');if(d.startsWith('00'))d=d.slice(2);if(d.startsWith('0'))d='972'+d.slice(1);return d};
+function sendText(kind){const first=s=>String(s||'').trim().split(/\s+/)[0]||'';if(kind==='cert')return`שלום ${first($('c-name').value)}, מצורף אישור הדרכת כלה. מזל טוב ובהצלחה! ${S.name} – שערי אהבה`;const who=first($('p-contact').value);return`שלום${who?' '+who:''}, מצורפת דרישת תשלום מס' ${$('p-no').value} עבור ${items.filter(i=>i.d).map(i=>i.d).join(', ')||'השירות'}. תודה רבה, ${S.name} – שערי אהבה`}
+async function currentPdf(){const att=JSON.stringify(store.get(attKey(),[]));if(!lastPdf||lastPdf.name!==fname()||lastPdf.att!==att||lastPdf.v!==renderV)lastPdf={blob:await makePdf(),name:fname(),att,v:renderV};return lastPdf}
+function logSent(kind,ch){const f=CF[kind],L=store.get('sent',[]);L.unshift(Object.assign(snap(),{kind,ch,to:$(f.name).value.trim()||'ללא שם',tel:$(f.tel).value.trim(),mail:$(f.mail).value.trim(),title:kind==='cert'?'אישור הדרכה':`דרישה ${$('p-no').value}`,when:greg(new Date())}));store.set('sent',L.slice(0,60));drawSent()}
+function drawSent(){const L=store.get('sent',[]);document.querySelectorAll('[data-sent]').forEach(ul=>{const k=ul.dataset.sent,R=L.map((x,i)=>[x,i]).filter(([x])=>x.kind===k).slice(0,8);
+  ul.innerHTML=R.length?R.map(([x,i])=>`<li><span>${esc(x.to)} · ${esc(x.title)} · ${x.ch==='wa'?'וואטסאפ':x.ch==='mail'?'מייל':'שיתוף'} · ${esc(x.when)}</span><button type="button" class="mini" data-again="${i}">שליחה שוב</button><button type="button" class="mini" data-reopen="${i}">פתיחה</button></li>`).join(''):'<li><span class="hint" style="margin:0">עדיין לא נשלח דבר</span></li>'})}
+async function send(ch,btn){const kind=kindNow(),f=CF[kind],tel=$(f.tel).value.trim(),mail=$(f.mail).value.trim();
+  if(ch==='wa'&&!tel){msg('חסר מספר טלפון לשליחה בוואטסאפ');$(f.tel).focus();return}
+  if(ch==='mail'&&!mail){msg('חסרה כתובת מייל');$(f.mail).focus();return}
+  if(!window.html2canvas||!window.jspdf){msg('אין חיבור לאינטרנט – נסי שוב בעוד רגע');return}
+  btn.disabled=true;msg('מכינה את הקובץ…');
+  try{const p=await currentPdf(),text=sendText(kind);
+    if(NATIVE){const b=await b64(p.blob);if(ch==='wa')window.Android.sendWhatsApp(b,p.name,intl(tel),text);else if(ch==='mail')window.Android.sendEmail(b,p.name,mail,p.name.replace(/\.pdf$/,''),text);else window.Android.shareFile(b,p.name,'application/pdf')}
+    else await shareFile(p.blob,p.name,'application/pdf');
+    saveClient(kind);if(kind==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}
+    logSent(kind,ch);msg('')}
+  catch(e){if(e&&e.name!=='AbortError')msg('השליחה לא זמינה כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
+document.querySelectorAll('[data-send]').forEach(b=>{b.onclick=()=>send(b.dataset.send,b);b.hidden=!NATIVE});
+if(!NATIVE&&!canShare)document.querySelectorAll('.send>.lab:first-child,.send>.btns').forEach(el=>el.hidden=true);
+document.addEventListener('click',async e=>{const a=e.target.closest('[data-again],[data-reopen]');if(!a)return;const x=store.get('sent',[])[+(a.dataset.again||a.dataset.reopen)];if(!x)return;restore(x);await document.fonts.ready;if(a.dataset.again){const b=document.querySelector(`#f-${x.kind} [data-send="${x.ch==='share'?'wa':x.ch}"]`);if(x.ch==='share')send('share',a);else send(x.ch,b)}});
 
 /* ---------- tabs ---------- */
 function show(v){const prev=view;view=v==='set'?(prev==='docs'?'pay':prev):v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['pay','cert','docs','set'].forEach(k=>$('f-'+k).hidden=k!==v);document.querySelector('main').classList.toggle('wide',v==='docs');if(v==='docs')view='docs';if(v==='set')drawHist();render()}
@@ -327,7 +384,7 @@ document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(
 for(const f of['f-pay','f-cert']){$(f).addEventListener('input',render);$(f).addEventListener('change',render);$(f).addEventListener('submit',e=>e.preventDefault())}
 $('f-set').addEventListener('submit',e=>e.preventDefault());$('f-docs').addEventListener('submit',e=>e.preventDefault());
 
-loadSet();newCert();newPay();drawItems();show('pay');loadDocs();
+loadSet();newCert();newPay();drawItems();show('pay');loadDocs();drawClients();drawSent();
 document.fonts.ready.then(render);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!NATIVE)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

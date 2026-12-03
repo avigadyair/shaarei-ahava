@@ -11,7 +11,9 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.ContactsContract
 import android.provider.MediaStore
+import org.json.JSONObject
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -51,6 +53,23 @@ class MainActivity : AppCompatActivity() {
     private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         fileCallback?.onReceiveValue(if (uris.isNullOrEmpty()) null else uris.toTypedArray())
         fileCallback = null
+    }
+
+    private var pickKind = "pay"
+    private val contactPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val uri = r.data?.data
+        if (r.resultCode != RESULT_OK || uri == null) return@registerForActivityResult
+        try {
+            contentResolver.query(uri, arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null)?.use { c ->
+                if (c.moveToFirst()) {
+                    val name = c.getString(0) ?: ""
+                    val phone = c.getString(1) ?: ""
+                    web.evaluateJavascript("window.onContact && window.onContact(${JSONObject.quote(pickKind)},${JSONObject.quote(name)},${JSONObject.quote(phone)})", null)
+                }
+            }
+        } catch (_: Exception) { toast("לא הצלחתי לקרוא את איש הקשר") }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -167,13 +186,58 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Opens the phone's contact list; the choice comes back to window.onContact(kind, name, phone). */
+        @JavascriptInterface
+        fun pickContact(kind: String) {
+            pickKind = kind
+            main.post {
+                try { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
+                catch (_: ActivityNotFoundException) { toast("לא נמצאה אפליקציית אנשי קשר") }
+            }
+        }
+
+        /** Sends the PDF straight to a WhatsApp chat with this number (international digits, e.g. 9725...). */
+        @JavascriptInterface
+        fun sendWhatsApp(b64: String, name: String, phone: String, text: String) {
+            val uri = cacheFile(b64, name)
+            val base = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, text)
+                putExtra("jid", "$phone@s.whatsapp.net")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            main.post {
+                for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+                    try { startActivity(Intent(base).setPackage(pkg)); return@post } catch (_: ActivityNotFoundException) {}
+                }
+                startActivity(Intent.createChooser(base, "שליחה"))
+            }
+        }
+
+        /** Opens an email app with the address, subject, text and the PDF attached. */
+        @JavascriptInterface
+        fun sendEmail(b64: String, name: String, email: String, subject: String, text: String) {
+            val uri = cacheFile(b64, name)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
+                putExtra(Intent.EXTRA_SUBJECT, subject)
+                putExtra(Intent.EXTRA_TEXT, text)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                selector = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+            }
+            main.post {
+                try { startActivity(Intent.createChooser(send, "שליחה במייל")) }
+                catch (_: ActivityNotFoundException) { toast("לא נמצאה אפליקציית מייל") }
+            }
+        }
+
         /** Opens the share sheet (WhatsApp, mail, Drive…) with the file attached. */
         @JavascriptInterface
         fun shareFile(b64: String, name: String, mime: String) {
-            val dir = File(cacheDir, "pdf").apply { mkdirs() }
-            dir.listFiles()?.forEach { it.delete() }
-            val f = File(dir, cleanName(name)).apply { writeBytes(Base64.decode(b64, Base64.DEFAULT)) }
-            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
+            val uri = cacheFile(b64, name)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
@@ -181,6 +245,13 @@ class MainActivity : AppCompatActivity() {
             }
             main.post { startActivity(Intent.createChooser(send, "שיתוף")) }
         }
+    }
+
+    private fun cacheFile(b64: String, name: String): Uri {
+        val dir = File(cacheDir, "pdf").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, cleanName(name)).apply { writeBytes(Base64.decode(b64, Base64.DEFAULT)) }
+        return FileProvider.getUriForFile(this, "$packageName.files", f)
     }
 
     private fun openFile(uri: Uri, mime: String) {
