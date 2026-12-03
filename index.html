@@ -35,7 +35,10 @@ input,textarea,select{width:100%;font:inherit;font-size:16px;color:var(--ink);ba
 textarea{min-height:70px;resize:vertical}
 input:focus,textarea:focus,button:focus-visible{outline:2.5px solid var(--accent);outline-offset:1px}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.items .it{display:grid;grid-template-columns:minmax(0,1fr) 92px 44px;gap:6px;margin-bottom:6px}
+.items .it{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px 44px;gap:6px;margin-bottom:6px}
+.items .ith{display:grid;grid-template-columns:minmax(0,1fr) 64px 92px 44px;gap:6px;font-size:13px;color:var(--soft);margin-bottom:2px}
+.items .lt{grid-column:1/-1;font-size:13px;color:var(--soft);margin:-2px 4px 4px;text-align:left}
+@media(max-width:420px){.items .it,.items .ith{grid-template-columns:minmax(0,1fr) 52px 76px 40px}}
 .it button,.mini{font:inherit;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:12px;min-height:44px;cursor:pointer}
 .mini{padding:6px 14px}
 .total{display:flex;justify-content:space-between;align-items:center;margin:10px 0 14px;padding:10px 14px;background:var(--blush);border-radius:12px;font-size:18px}
@@ -87,6 +90,8 @@ table.items{width:100%;border-collapse:collapse;margin:4px 0 0}
 table.items td{padding:7px 4px;border-bottom:1px solid rgba(78,43,43,.18);vertical-align:top}
 table.items td.am{text-align:left;white-space:nowrap;width:110px}
 table.items td.ds{text-align:right}
+table.items th{font-weight:400;font-size:13px;color:#8a6a60;padding:0 4px 4px;border-bottom:1px solid rgba(78,43,43,.3)}
+table.items th.ds{text-align:right}table.items th.n,table.items td.n{text-align:center;white-space:nowrap;width:64px}
 .pill{background:rgba(255,236,236,.78);border-radius:22px;padding:10px 22px;margin:14px 0;display:inline-block}
 .pill.sum{font-size:22px}
 .bank{font-size:15px;line-height:1.55}
@@ -227,17 +232,19 @@ const money=n=>(Math.round(n*100)/100).toLocaleString('he-IL')+' ₪';
 
 /* ---------- forms ---------- */
 const PAYF=['p-no','p-date','p-to','p-hp','p-contact','p-tel','p-mail','p-note'],CERTF=['c-date','c-name','c-tel','c-mail','c-id','c-birth','c-hours','c-psak','c-end','c-endh','c-wed','c-wedh','c-note'];
-let items=[{d:'',a:''}];
-function drawItems(){$('p-items').innerHTML=items.map((it,i)=>`<div class="it"><input data-i="${i}" data-k="d" value="${esc(it.d)}" placeholder="תיאור (הרצאה, סדנה, ליווי…)" aria-label="תיאור"><input data-i="${i}" data-k="a" value="${esc(it.a)}" inputmode="decimal" placeholder="סכום" aria-label="סכום"><button type="button" data-del="${i}" aria-label="מחיקת שורה">✕</button></div>`).join('')}
-$('p-items').addEventListener('input',e=>{const t=e.target;if(t.dataset.i){items[+t.dataset.i][t.dataset.k]=t.value;render()}});
-$('p-items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;items.splice(+b.dataset.del,1);if(!items.length)items=[{d:'',a:''}];drawItems();render()});
+let items=[{d:'',q:'1',a:''}];
+function drawItems(){$('p-items').innerHTML='<div class="ith"><span>תיאור</span><span>כמות</span><span>מחיר ליחידה</span><span></span></div>'+items.map((it,i)=>`<div class="it"><input data-i="${i}" data-k="d" value="${esc(it.d)}" placeholder="למשל: שיעור" aria-label="תיאור"><input data-i="${i}" data-k="q" value="${esc(it.q??'1')}" inputmode="numeric" aria-label="כמות"><input data-i="${i}" data-k="a" value="${esc(it.a)}" inputmode="decimal" placeholder="סכום" aria-label="מחיר ליחידה"><button type="button" data-del="${i}" aria-label="מחיקת שורה">✕</button><div class="lt" ${ltxt(it)?'':'hidden'}>${ltxt(it)}</div></div>`).join('')}
+$('p-items').addEventListener('input',e=>{const t=e.target;if(t.dataset.i){const it=items[+t.dataset.i];it[t.dataset.k]=t.value;const lt=t.closest('.it').querySelector('.lt'),x=ltxt(it);lt.textContent=x;lt.hidden=!x;render()}});
+$('p-items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;items.splice(+b.dataset.del,1);if(!items.length)items=[{d:'',q:'1',a:''}];drawItems();render()});
 $('p-add').onclick=()=>{if(items.length>=7)return;items.push({d:'',a:''});drawItems();$('p-items').lastElementChild.querySelector('input').focus()};
-const total=()=>items.reduce((s,it)=>s+(parseFloat(String(it.a).replace(/[^\d.]/g,''))||0),0);
+const num=v=>parseFloat(String(v??'').replace(/[^\d.]/g,''))||0,qn=it=>{const q=num(it.q);return q>0?q:1};
+const ltxt=it=>qn(it)>1&&num(it.a)?`${qn(it)} × ${money(num(it.a))} = ${money(qn(it)*num(it.a))}`:'';
+const total=()=>items.reduce((s,it)=>s+qn(it)*num(it.a),0);
 
 function autoHeb(src,dst,day){$(src).addEventListener('change',()=>{$(dst).value=heb(parseD($(src).value),day);render()})}
 autoHeb('c-end','c-endh',false);autoHeb('c-wed','c-wedh',true);
 
-function newPay(){PAYF.forEach(i=>$(i).value='');$('p-no').value=String(S.nextNo).padStart(4,'0');$('p-date').value=todayV();items=[{d:'',a:''}];drawItems();render()}
+function newPay(){PAYF.forEach(i=>$(i).value='');$('p-no').value=String(S.nextNo).padStart(4,'0');$('p-date').value=todayV();items=[{d:'',q:'1',a:''}];drawItems();render()}
 function newCert(){CERTF.forEach(i=>$(i).value='');$('c-date').value=todayV();render()}
 
 /* ---------- the sheet ---------- */
@@ -247,7 +254,10 @@ function pgTop(dateV){const d=parseD(dateV);return`<div class="pg-top"><span>ב�
 function sign(){return`<div class="pg-sign">${S.sig?`<img src="${esc(S.sig)}" alt="">`:''}<div>בברכה,</div><div class="nm">${esc(S.name)}</div><div class="ct">${[S.tel,S.mail].filter(Boolean).map(esc).join(' · ')}</div></div>`}
 function payHTML(){
   const rows=items.filter(it=>it.d||it.a);
-  const tb=rows.length?`<table class="items">${rows.map(it=>`<tr><td class="ds">${esc(it.d)}</td><td class="am">${it.a?money(parseFloat(String(it.a).replace(/[^\d.]/g,''))||0):''}</td></tr>`).join('')}</table>`:`<div class="ph">פירוט השירות והסכום</div>`;
+  const multi=rows.some(it=>qn(it)>1);
+  const tb=!rows.length?`<div class="ph">פירוט השירות והסכום</div>`:multi
+    ?`<table class="items"><tr><th class="ds">תיאור</th><th class="n">כמות</th><th class="n">מחיר</th><th class="am" style="text-align:left">סה"כ</th></tr>${rows.map(it=>`<tr><td class="ds">${esc(it.d)}</td><td class="n">${qn(it)}</td><td class="n">${it.a?money(num(it.a)):''}</td><td class="am">${it.a?money(qn(it)*num(it.a)):''}</td></tr>`).join('')}</table>`
+    :`<table class="items">${rows.map(it=>`<tr><td class="ds">${esc(it.d)}</td><td class="am">${it.a?money(num(it.a)):''}</td></tr>`).join('')}</table>`;
   const bank=$('p-bank').checked&&S.acc?`<div class="blk bank"><div class="lab">העברה לחשבון</div>${esc(S.holder)} · ${esc(S.bank)}<br>סניף ${esc(S.branch)} · חשבון ${esc(S.acc)}</div>`:'';
   const bit=$('p-bit').checked&&S.bit?`<div class="blk bank"><div class="lab">או בביט / פייבוקס</div>${esc(S.bit)}</div>`:'';
   const note=$('p-note').value?`<div class="blk" style="font-size:15px">${esc($('p-note').value).replace(/\n/g,'<br>')}</div>`:'';
