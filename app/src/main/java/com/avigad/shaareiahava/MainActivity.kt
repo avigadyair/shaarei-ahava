@@ -48,8 +48,8 @@ class MainActivity : AppCompatActivity() {
     private var remoteLoaded = false
     private var fileCallback: ValueCallback<Array<Uri>>? = null
 
-    private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        fileCallback?.onReceiveValue(if (uris.isNullOrEmpty()) null else uris.toTypedArray())
         fileCallback = null
     }
 
@@ -78,7 +78,8 @@ class MainActivity : AppCompatActivity() {
             ): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
-                picker.launch("image/*")
+                val types = params.acceptTypes.flatMap { it.split(",") }.map { it.trim() }.filter { it.isNotEmpty() }
+                picker.launch(if (types.isEmpty()) arrayOf("*/*") else types.toTypedArray())
                 return true
             }
         }
@@ -127,10 +128,8 @@ class MainActivity : AppCompatActivity() {
         web.loadUrl(LOCAL_URL)
     }
 
-    private fun cleanName(name: String): String {
-        val n = name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "מסמך.pdf" }
-        return if (n.endsWith(".pdf", true)) n else "$n.pdf"
-    }
+    private fun cleanName(name: String): String =
+        name.replace(Regex("[\\\\/:*?\"<>|]"), " ").trim().ifEmpty { "מסמך.pdf" }
 
     private fun toast(t: String) = main.post { Toast.makeText(this, t, Toast.LENGTH_LONG).show() }
 
@@ -140,54 +139,53 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface fun getItem(key: String): String? = prefs.getString(key, null)
         @JavascriptInterface fun setItem(key: String, value: String) { prefs.edit().putString(key, value).apply() }
 
-        /** Saves the PDF to the phone's Downloads folder. */
+        /** Saves a file to Downloads › שערי אהבה and opens it. */
         @JavascriptInterface
-        fun savePdf(b64: String, name: String) {
+        fun saveFile(b64: String, name: String, mime: String) {
             val bytes = Base64.decode(b64, Base64.DEFAULT)
             val file = cleanName(name)
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val uri: Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val values = ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, file)
-                        put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                        put(MediaStore.Downloads.MIME_TYPE, mime)
                         put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/שערי אהבה")
                     }
-                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    val u = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                         ?: throw IllegalStateException("no uri")
-                    contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
-                    toast("נשמר בהורדות › שערי אהבה")
-                    openPdf(uri)
+                    contentResolver.openOutputStream(u)!!.use { it.write(bytes) }
+                    u
                 } else {
                     val dir = File(getExternalFilesDir(null), "docs").apply { mkdirs() }
                     val f = File(dir, file).apply { writeBytes(bytes) }
-                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
-                    toast("הקובץ נשמר")
-                    openPdf(uri)
+                    FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
                 }
+                toast("נשמר בהורדות › שערי אהבה")
+                openFile(uri, mime)
             } catch (e: Exception) {
-                toast("השמירה נכשלה – נסי ׳שליחה׳ במקום")
+                toast("השמירה נכשלה – נסי ׳שיתוף׳ במקום")
             }
         }
 
-        /** Opens the share sheet (WhatsApp, mail…) with the PDF attached. */
+        /** Opens the share sheet (WhatsApp, mail, Drive…) with the file attached. */
         @JavascriptInterface
-        fun sharePdf(b64: String, name: String) {
+        fun shareFile(b64: String, name: String, mime: String) {
             val dir = File(cacheDir, "pdf").apply { mkdirs() }
             dir.listFiles()?.forEach { it.delete() }
             val f = File(dir, cleanName(name)).apply { writeBytes(Base64.decode(b64, Base64.DEFAULT)) }
             val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
             val send = Intent(Intent.ACTION_SEND).apply {
-                type = "application/pdf"
+                type = mime
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            main.post { startActivity(Intent.createChooser(send, "שליחת המסמך")) }
+            main.post { startActivity(Intent.createChooser(send, "שיתוף")) }
         }
     }
 
-    private fun openPdf(uri: Uri) {
+    private fun openFile(uri: Uri, mime: String) {
         val view = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/pdf")
+            setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         main.post { try { startActivity(view) } catch (_: ActivityNotFoundException) {} }

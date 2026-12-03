@@ -50,6 +50,18 @@ details{margin-top:14px}summary{cursor:pointer;color:var(--soft);min-height:32px
 .chk{display:flex;gap:8px;align-items:center;margin:0 0 12px;min-height:32px}.chk input{width:22px;min-height:22px;accent-color:var(--ink)}
 .sig{max-height:60px;display:block;margin:6px 0}
 .stage{position:sticky;top:12px}
+main.wide{grid-template-columns:minmax(0,1fr)}main.wide .stage{display:none}
+.drop{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;cursor:pointer;color:var(--soft)}
+.drop input{position:absolute;opacity:0;pointer-events:none;width:1px}
+.drop b{color:var(--ink);font-weight:400;font-size:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px;margin-top:16px}
+.card{background:light-dark(#fff,#241c1b);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card .th{aspect-ratio:4/3;background:#ede9df center/contain no-repeat;display:flex;align-items:center;justify-content:center;font:400 34px "Gveret Levin",cursive;color:#8a6a60}
+.card .nm{padding:10px 12px 4px;font-size:15px;overflow-wrap:anywhere}
+.card .acts{display:flex;gap:6px;padding:8px 10px 12px;flex-wrap:wrap}
+.card .acts button{flex:1 1 0;padding:6px 8px}.card .acts button[data-ddel]{flex:0 0 44px}
+.attach{margin:0 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.attach .chk{margin:4px 0}
 .paperwrap{width:100%;aspect-ratio:794/1123;position:relative;border-radius:6px;overflow:hidden;box-shadow:0 18px 40px -18px rgba(60,30,25,.45),0 2px 6px rgba(60,30,25,.12)}
 .paperwrap>.page{position:absolute;top:0;right:0;transform-origin:top right}
 .offscreen{position:fixed;left:-20000px;top:0}
@@ -83,10 +95,11 @@ table.items td.ds{text-align:right}
 </style>
 </head>
 <body>
-<header><h1 id="appmark">שערי אהבה</h1><p>מסמכים לעסק – דרישות תשלום ואישורי הדרכה</p></header>
+<header><h1 id="appmark">שערי אהבה</h1><p>דרישות תשלום, אישורי הדרכה ותעודות</p></header>
 <nav role="tablist">
   <button role="tab" id="t-pay" aria-selected="true" data-v="pay">דרישת תשלום</button>
-  <button role="tab" id="t-cert" aria-selected="false" data-v="cert">אישור הדרכת כלה</button>
+  <button role="tab" id="t-cert" aria-selected="false" data-v="cert">אישור הדרכה</button>
+  <button role="tab" id="t-docs" aria-selected="false" data-v="docs">תעודות</button>
   <button role="tab" id="t-set" aria-selected="false" data-v="set">הפרטים שלי</button>
 </nav>
 <main>
@@ -110,7 +123,7 @@ table.items td.ds{text-align:right}
     <label class="chk"><input type="checkbox" id="p-bank" checked> להציג פרטי העברה בנקאית</label>
     <p class="hint" id="p-nobank" hidden>כדי שפרטי הבנק יופיעו – ממלאים אותם פעם אחת בלשונית "הפרטים שלי".</p>
     <label class="chk"><input type="checkbox" id="p-bit"> להציג תשלום בביט / פייבוקס</label>
-    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-share hidden>שליחה בוואטסאפ…</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
+    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-share hidden>שיתוף (וואטסאפ, מייל…)</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
     <p class="msg" aria-live="polite"></p>
   </form>
 
@@ -132,10 +145,18 @@ table.items td.ds{text-align:right}
     <label class="f"><span>כפי שיופיע באישור</span><input id="c-wedh"></label>
     <p class="hint">התאריך העברי מתמלא לבד. חתונה בערב? אפשר לתקן ידנית.</p>
     <label class="f"><span>הערה (לא חובה)</span><textarea id="c-note"></textarea></label>
-    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-share hidden>שליחה בוואטסאפ…</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
+    <div class="attach" id="c-attach" hidden><div class="lab" style="font-size:14px;color:var(--soft)">לצרף תעודות כעמודים נוספים בקובץ</div><div id="c-attlist"></div></div>
+    <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-share hidden>שיתוף (וואטסאפ, מייל…)</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
     <p class="msg" aria-live="polite"></p>
   </form>
 
+  <form class="panel" id="f-docs" autocomplete="off" hidden>
+    <h2>התעודות שלי</h2>
+    <p class="hint" style="margin:0 0 12px">תעודות ההסמכה – לשליחה ללקוחות ולצירוף לאישורי הדרכה. נשמרות במכשיר הזה.</p>
+    <label class="drop"><input type="file" id="d-file" accept="image/*,application/pdf" multiple><b>+ הוספת תעודה</b><span>תמונה או PDF</span></label>
+    <div class="grid" id="d-grid"></div>
+    <p class="msg" aria-live="polite"></p>
+  </form>
   <form class="panel" id="f-set" autocomplete="off" hidden>
     <h2>הפרטים שלי</h2>
     <p class="hint" style="margin:0 0 12px">נשמרים בדפדפן הזה ומופיעים בכל המסמכים.</p>
@@ -164,7 +185,7 @@ window.SHA_APP=true;
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const NATIVE=!!(window.Android&&window.Android.savePdf);
+const NATIVE=!!(window.Android&&window.Android.shareFile);
 const store={get(k,d){try{const v=NATIVE?window.Android.getItem('sha_'+k):localStorage.getItem('sha_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{NATIVE?window.Android.setItem('sha_'+k,JSON.stringify(v)):localStorage.setItem('sha_'+k,JSON.stringify(v))}catch(e){}}};
 const b64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 
@@ -247,39 +268,66 @@ function restore(o){[...PAYF,...CERTF].forEach(i=>{if(i in o.f)$(i).value=o.f[i]
 function drawHist(){const H=store.get('hist',[]);$('hist').innerHTML=H.length?H.map((h,i)=>`<li><span>${h.view==='cert'?'אישור':'דרישה'} · ${esc(h.title)} · ${esc(h.when)}</span><button type="button" class="mini" data-h="${i}">פתיחה</button></li>`).join(''):'<li>עדיין אין מסמכים</li>'}
 $('hist').onclick=e=>{const b=e.target.closest('[data-h]');if(b)restore(store.get('hist',[])[+b.dataset.h])};
 
+/* ---------- files: save / share ---------- */
+async function saveFile(blob,name,mime){
+  if(NATIVE){window.Android.saveFile(await b64(blob),name,mime);return'native'}
+  const dl=window.claude&&window.claude.use?await window.claude.use('downloads'):null;
+  if(dl){await dl.save({filename:name,data:blob});return'saved'}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return'saved'}
+async function shareFile(blob,name,mime){
+  if(NATIVE){window.Android.shareFile(await b64(blob),name,mime);return}
+  await navigator.share({files:[new File([blob],name,{type:mime})],title:name})}
+
+/* ---------- certificates (IndexedDB on this device) ---------- */
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((ok,no)=>{const r=indexedDB.open('sha',1);r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+  const tx=async(mode,fn)=>{const db=await open();return new Promise((ok,no)=>{const t=db.transaction('docs',mode),st=t.objectStore('docs'),r=fn(st);t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)})};
+  return{all:()=>tx('readonly',s=>s.getAll()),put:d=>tx('readwrite',s=>s.put(d)),del:id=>tx('readwrite',s=>s.delete(id))}})();
+let DOCS=[];const urls=new Map();
+const docUrl=d=>{if(!urls.has(d.id))urls.set(d.id,URL.createObjectURL(d.blob));return urls.get(d.id)};
+async function loadDocs(){try{DOCS=(await idb.all()).sort((a,b)=>a.added-b.added)}catch(e){DOCS=[]}drawDocs();drawAttach()}
+function drawDocs(){$('d-grid').innerHTML=DOCS.length?DOCS.map(d=>`<div class="card"><div class="th" ${d.type.startsWith('image/')?`style="background-image:url('${docUrl(d)}')"`:''}>${d.type.startsWith('image/')?'':'PDF'}</div>
+  <div class="nm">${esc(d.name)}</div><div class="acts">${canShare?`<button type="button" class="mini" data-dshare="${d.id}">שיתוף</button>`:''}<button type="button" class="mini" data-dsave="${d.id}">הורדה</button><button type="button" class="mini" data-ddel="${d.id}" aria-label="מחיקה">✕</button></div></div>`).join(''):'<p class="hint" style="grid-column:1/-1;margin:0">עדיין אין תעודות. אפשר להוסיף תמונה או PDF של כל תעודה.</p>'}
+function drawAttach(){const im=DOCS.filter(d=>d.type.startsWith('image/'));$('c-attach').hidden=!im.length;const on=store.get('attach',[]);$('c-attlist').innerHTML=im.map(d=>`<label class="chk"><input type="checkbox" data-att="${d.id}" ${on.includes(d.id)?'checked':''}> ${esc(d.name)}</label>`).join('')}
+$('c-attlist').onchange=()=>store.set('attach',[...document.querySelectorAll('[data-att]:checked')].map(i=>i.dataset.att));
+$('d-file').onchange=async e=>{for(const f of e.target.files){const name=f.name.replace(/\.[^.]+$/,'');await idb.put({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),name,ext:(f.name.match(/\.[^.]+$/)||[''])[0]||(f.type==='application/pdf'?'.pdf':'.jpg'),type:f.type||'application/octet-stream',blob:f,added:Date.now()})}e.target.value='';loadDocs()};
+$('d-grid').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.dshare||b.dataset.dsave||b.dataset.ddel,d=DOCS.find(x=>x.id===id);if(!d)return;
+  if(b.dataset.ddel){if(b.dataset.sure){await idb.del(id);loadDocs()}else{b.dataset.sure='1';b.textContent='למחוק?';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='✕'}},3000)}return}
+  b.disabled=true;try{const fn=(d.name+d.ext).replace(/[^\p{L}\p{N} ._-]/gu,'');if(b.dataset.dshare)await shareFile(d.blob,fn,d.type);else{await saveFile(d.blob,fn,d.type);if(!NATIVE)msg('הקובץ נשמר ✓')}}catch(err){if(err&&err.name!=='AbortError'&&err.code!=='declined')msg('לא הצלחתי – נסי שוב')}b.disabled=false};
+const loadImg=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=src});
+
 /* ---------- PDF ---------- */
 let lastPdf=null;
 function fname(){const t=view==='cert'?`אישור הדרכת כלה - ${$('c-name').value||'כלה'}`:`דרישת תשלום ${$('p-no').value} - ${$('p-to').value||'לקוח'}`;return t.replace(/[^\p{L}\p{N} ._-]/gu,'').replace(/\s+/g,' ').trim()+'.pdf'}
-async function makePdf(){await document.fonts.ready;const c=await html2canvas($('print'),{scale:2.2,backgroundColor:'#ede9df',logging:false});const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297);return pdf.output('blob')}
+async function makePdf(){await document.fonts.ready;const c=await html2canvas($('print'),{scale:2.2,backgroundColor:'#ede9df',logging:false});const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});pdf.addImage(c.toDataURL('image/jpeg',.9),'JPEG',0,0,210,297);
+  if(view==='cert'){const on=store.get('attach',[]);for(const d of DOCS.filter(x=>on.includes(x.id)&&x.type.startsWith('image/'))){const im=await loadImg(docUrl(d)),cv=document.createElement('canvas'),k=Math.min(1,2400/Math.max(im.width,im.height));cv.width=im.width*k;cv.height=im.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(im,0,0,cv.width,cv.height);
+    const land=cv.width>cv.height;pdf.addPage('a4',land?'landscape':'portrait');const W=land?297:210,H=land?210:297,m=10,s=Math.min((W-2*m)/cv.width,(H-2*m)/cv.height),w=cv.width*s,h=cv.height*s;pdf.addImage(cv.toDataURL('image/jpeg',.9),'JPEG',(W-w)/2,(H-h)/2,w,h)}}
+  return pdf.output('blob')}
 function msg(t){document.querySelector(`#f-${view} .msg`).textContent=t}
 async function download(btn){
   if(!window.html2canvas||!window.jspdf){msg('אין חיבור לאינטרנט – נסי שוב בעוד רגע');return}
   btn.disabled=true;msg('מכינה את הקובץ…');
   try{
-    const blob=await makePdf(),name=fname();lastPdf={blob,name};
+    const blob=await makePdf(),name=fname();lastPdf={blob,name,att:JSON.stringify(store.get('attach',[]))};
     const H=store.get('hist',[]);H.unshift(Object.assign(snap(),{title:view==='cert'?$('c-name').value||'כלה':($('p-no').value+' '+($('p-to').value||'')),when:greg(new Date())}));store.set('hist',H.slice(0,25));drawHist();
     if(view==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}
-    const dl=!NATIVE&&window.claude&&window.claude.use?await window.claude.use('downloads'):null;
-    if(NATIVE){window.Android.savePdf(await b64(blob),name);msg('נשמר בתיקיית ההורדות ✓')}
-    else if(dl){await dl.save({filename:name,data:blob});msg('הקובץ נשמר ✓')}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg('הקובץ ירד ✓')}
+    const r=await saveFile(blob,name,'application/pdf');msg(r==='native'?'נשמר בתיקיית ההורדות ✓':'הקובץ נשמר ✓')
   }catch(e){msg(e&&e.code==='declined'?'השמירה בוטלה':'משהו השתבש – נסי שוב')}
   btn.disabled=false;
 }
 async function share(btn){
-  btn.disabled=true;try{if(!lastPdf||lastPdf.name!==fname())lastPdf={blob:await makePdf(),name:fname()};if(NATIVE){window.Android.sharePdf(await b64(lastPdf.blob),lastPdf.name);btn.disabled=false;return}const file=new File([lastPdf.blob],lastPdf.name,{type:'application/pdf'});await navigator.share({files:[file],title:lastPdf.name})}catch(e){if(e&&e.name!=='AbortError')msg('השיתוף לא זמין כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
+  btn.disabled=true;try{if(!lastPdf||lastPdf.name!==fname()||lastPdf.att!==JSON.stringify(store.get('attach',[])))lastPdf={blob:await makePdf(),name:fname(),att:JSON.stringify(store.get('attach',[]))};await shareFile(lastPdf.blob,lastPdf.name,'application/pdf')}catch(e){if(e&&e.name!=='AbortError')msg('השיתוף לא זמין כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
 const canShare=NATIVE||(()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]}))&&!(window.claude&&window.claude.use)}catch(e){return false}})();
 document.querySelectorAll('[data-share]').forEach(b=>{b.hidden=!canShare;b.onclick=()=>share(b)});
 document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>download(b));
 document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{view==='cert'?newCert():newPay();msg('')});
 
 /* ---------- tabs ---------- */
-function show(v){if(v!=='set')view=v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['pay','cert','set'].forEach(k=>$('f-'+k).hidden=k!==v);if(v==='set')drawHist();render()}
+function show(v){const prev=view;view=v==='set'?(prev==='docs'?'pay':prev):v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['pay','cert','docs','set'].forEach(k=>$('f-'+k).hidden=k!==v);document.querySelector('main').classList.toggle('wide',v==='docs');if(v==='docs')view='docs';if(v==='set')drawHist();render()}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 for(const f of['f-pay','f-cert']){$(f).addEventListener('input',render);$(f).addEventListener('change',render);$(f).addEventListener('submit',e=>e.preventDefault())}
-$('f-set').addEventListener('submit',e=>e.preventDefault());
+$('f-set').addEventListener('submit',e=>e.preventDefault());$('f-docs').addEventListener('submit',e=>e.preventDefault());
 
-loadSet();newCert();newPay();drawItems();show('pay');
+loadSet();newCert();newPay();drawItems();show('pay');loadDocs();
 document.fonts.ready.then(render);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!NATIVE)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
