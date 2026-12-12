@@ -197,6 +197,10 @@ table.items th.ds{text-align:right}table.items th.n,table.items td.n{text-align:
     <img id="s-sigimg" class="sig" alt="" hidden><button type="button" class="mini" id="s-sigdel" hidden>הסרת החתימה</button>
     <details><summary>לקוחות וכלות שמורים</summary><ul class="hist" id="clist"></ul></details>
     <details><summary>מסמכים אחרונים</summary><ul class="hist" id="hist"></ul></details>
+    <h3 style="margin:18px 0 4px">גיבוי</h3>
+    <p class="hint" style="margin:0 0 8px">קובץ אחד עם הפרטים, החתימה, הלקוחות, המסמכים האחרונים והתעודות שהוספת. אפשר לשחזר ממנו בטלפון חדש, או להעביר בין האתר לאפליקציה.</p>
+    <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="mini" id="bk-out">שמירת גיבוי</button><label class="mini" style="display:inline-flex;align-items:center">שחזור מגיבוי<input type="file" id="bk-in" hidden></label></div>
+    <p class="hint" id="bk-msg" role="status" style="margin:6px 0 0"></p>
   </form>
 </section>
 <section class="stage" aria-label="תצוגה מקדימה">
@@ -413,6 +417,28 @@ document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(
 for(const f of['f-pay','f-cert']){$(f).addEventListener('input',render);$(f).addEventListener('change',render);$(f).addEventListener('input',saveDraft);$(f).addEventListener('change',saveDraft);$(f).addEventListener('submit',e=>e.preventDefault())}
 $('f-set').addEventListener('submit',e=>e.preventDefault());$('f-docs').addEventListener('submit',e=>e.preventDefault());
 
+/* ---------- backup and restore ---------- */
+const BK_KEYS=['settings','clients','hist','sent'];
+$('bk-out').onclick=async()=>{const m=$('bk-msg');m.textContent='מכינה את הגיבוי…';
+  try{const data={};BK_KEYS.forEach(k=>data[k]=store.get(k,null));
+    let mine=[];try{mine=await idb.all()}catch(e){}
+    const docs=[];for(const d of mine)docs.push({id:d.id,name:d.name,ext:d.ext,type:d.type,added:d.added,data:await b64(d.blob)});
+    const blob=new Blob([JSON.stringify({app:'shaarei-ahava',v:1,at:new Date().toISOString(),data,docs})],{type:'application/json'});
+    const r=await saveFile(blob,`גיבוי שערי אהבה ${new Date().toISOString().slice(0,10)}.json`,'application/json');
+    m.textContent=r==='native'?'הגיבוי נשמר בהורדות, בתיקייה שערי אהבה. כדאי לשלוח אותו גם לעצמך במייל או לדרייב.':'הגיבוי נשמר בהורדות.'}
+  catch(e){m.textContent='לא הצלחתי לשמור את הגיבוי. נסי שוב.'}};
+$('bk-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const m=$('bk-msg');
+  let b;try{b=JSON.parse(await f.text())}catch(x){b=null}
+  if(!b||b.app!=='shaarei-ahava'||!b.data){m.textContent='הקובץ הזה הוא לא גיבוי של שערי אהבה.';return}
+  if(!confirm('לשחזר מהגיבוי? הפרטים שלך יוחלפו בפרטים מהגיבוי, ולקוחות, מסמכים ותעודות יתווספו למה שכבר יש כאן.'))return;
+  const d=b.data,uniq=(a,n)=>{const seen=new Set();return a.filter(x=>{const k=JSON.stringify(x);if(seen.has(k))return false;seen.add(k);return true}).slice(0,n)};
+  if(d.settings&&typeof d.settings==='object'){const no=Math.max(+S.nextNo||1,+d.settings.nextNo||1);S=Object.assign({},DEF,d.settings,{nextNo:no});store.set('settings',S)}
+  if(Array.isArray(d.clients)){const have=store.get('clients',[]),key=c=>c.kind+'|'+c.name;const L=[...have];d.clients.forEach(c=>{if(c&&c.name&&!have.some(h=>key(h)===key(c)))L.push(c)});store.set('clients',L.slice(0,300))}
+  if(Array.isArray(d.hist))store.set('hist',uniq([...store.get('hist',[]),...d.hist],25));
+  if(Array.isArray(d.sent))store.set('sent',uniq([...store.get('sent',[]),...d.sent],60));
+  let n=0;if(Array.isArray(b.docs))for(const x of b.docs){try{const bin=atob(x.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);await idb.put({id:String(x.id),name:String(x.name||'תעודה'),ext:x.ext||'',type:x.type||'application/octet-stream',added:+x.added||Date.now(),blob:new Blob([u],{type:x.type||''})});n++}catch(x){}}
+  loadSet();render();loadDocs();drawClients();drawSent();drawHist();
+  m.textContent='השחזור הסתיים'+(n?`, כולל ${n} תעודות.`:'.')};
 loadSet();newCert();newPay();drawItems();show('pay');{const d=store.get('draft',null);if(d&&d.f)restore(d,true)}loadDocs();drawClients();drawSent();
 document.fonts.ready.then(render);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!NATIVE)navigator.serviceWorker.register('sw.js').catch(()=>{});
