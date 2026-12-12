@@ -99,7 +99,7 @@ table.items th.ds{text-align:right}table.items th.n,table.items td.n{text-align:
 .cert .who{font:400 40px/1.1 "Gveret Levin",cursive;margin:2px 0 6px}
 .pg-sign{position:absolute;left:0;right:0;bottom:232px;text-align:center;font-size:15px;line-height:1.5}
 .pg-sign .nm{font:400 34px/1 "Gveret Levin",cursive}
-.pg-sign img{max-height:54px;display:block;margin:0 auto 2px}
+.pg-sign img{height:54px;width:auto;max-width:300px;object-fit:contain;display:block;margin:0 auto 2px}
 .pg-sign .ct{font-size:13px;color:#6d4d45;margin-top:3px}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.stage{position:static}}
 @media(prefers-reduced-motion:no-preference){.paperwrap{transition:box-shadow .3s}}
@@ -135,6 +135,7 @@ table.items th.ds{text-align:right}table.items th.n,table.items td.n{text-align:
     <div class="total"><span>סה"כ לתשלום</span><b id="p-total">0 ₪</b></div>
     <div class="attach" id="p-attach"><div class="lab" style="font-size:14px;color:var(--soft)">לצרף תעודות (עמודים נוספים בקובץ)</div><div id="p-attlist" data-k="attach_pay"></div></div>
     <label class="f"><span>הערה (לא חובה)</span><textarea id="p-note" placeholder="למשל: נא לשלם עד סוף החודש"></textarea></label>
+    <p class="hint toolong" hidden style="color:#b42318">הטקסט ארוך מדי לעמוד אחד – כדאי לקצר את ההערה או את הפירוט</p>
     <label class="chk"><input type="checkbox" id="p-bank" checked> להציג פרטי העברה בנקאית</label>
     <p class="hint" id="p-nobank" hidden>כדי שפרטי הבנק יופיעו – ממלאים אותם פעם אחת בלשונית "הפרטים שלי".</p>
     <label class="chk"><input type="checkbox" id="p-bit"> להציג תשלום בביט / פייבוקס</label>
@@ -167,6 +168,7 @@ table.items th.ds{text-align:right}table.items th.n,table.items td.n{text-align:
     <label class="f"><span>כפי שיופיע באישור</span><input id="c-wedh"></label>
     <p class="hint">התאריך העברי מתמלא לבד. חתונה בערב? אפשר לתקן ידנית.</p>
     <label class="f"><span>הערה (לא חובה)</span><textarea id="c-note"></textarea></label>
+    <p class="hint toolong" hidden style="color:#b42318">הטקסט ארוך מדי לעמוד אחד – כדאי לקצר את ההערה</p>
     <div class="attach" id="c-attach"><div class="lab" style="font-size:14px;color:var(--soft)">לצרף תעודות (עמודים נוספים בקובץ)</div><div id="c-attlist" data-k="attach_cert"></div></div>
     <div class="go"><button type="button" class="btn" data-pdf>הורדת PDF</button><button type="button" class="btn alt" data-new>מסמך חדש</button></div>
     <p class="msg" aria-live="polite"></p>
@@ -235,9 +237,12 @@ const PAYF=['p-no','p-date','p-to','p-hp','p-contact','p-tel','p-mail','p-note']
 let items=[{d:'',q:'1',a:''}];
 function drawItems(){$('p-items').innerHTML='<div class="ith"><span>תיאור</span><span>כמות</span><span>מחיר ליחידה</span><span></span></div>'+items.map((it,i)=>`<div class="it"><input data-i="${i}" data-k="d" value="${esc(it.d)}" placeholder="למשל: שיעור" aria-label="תיאור"><input data-i="${i}" data-k="q" value="${esc(it.q??'1')}" inputmode="numeric" aria-label="כמות"><input data-i="${i}" data-k="a" value="${esc(it.a)}" inputmode="decimal" placeholder="סכום" aria-label="מחיר ליחידה"><button type="button" data-del="${i}" aria-label="מחיקת שורה">✕</button><div class="lt" ${ltxt(it)?'':'hidden'}>${ltxt(it)}</div></div>`).join('')}
 $('p-items').addEventListener('input',e=>{const t=e.target;if(t.dataset.i){const it=items[+t.dataset.i];it[t.dataset.k]=t.value;const lt=t.closest('.it').querySelector('.lt'),x=ltxt(it);lt.textContent=x;lt.hidden=!x;render()}});
-$('p-items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;items.splice(+b.dataset.del,1);if(!items.length)items=[{d:'',q:'1',a:''}];drawItems();render()});
+$('p-items').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;items.splice(+b.dataset.del,1);if(!items.length)items=[{d:'',q:'1',a:''}];drawItems();render();saveDraft()});
 $('p-add').onclick=()=>{if(items.length>=7)return;items.push({d:'',a:''});drawItems();$('p-items').lastElementChild.querySelector('input').focus()};
-const num=v=>parseFloat(String(v??'').replace(/[^\d.]/g,''))||0,qn=it=>{const q=num(it.q);return q>0?q:1};
+// סכום כפי שנכתב: "1,500" = 1500, "12,5" = 12.5, "-200" = הנחה
+const num=v=>{let s=String(v??'').replace(/[^\d.,-]/g,'');const neg=/^-|-$/.test(s);s=s.replace(/-/g,'');
+  if(s.includes(',')&&!s.includes('.'))s=/^\d{1,3}(,\d{3})+$/.test(s)?s.replace(/,/g,''):s.replace(/,(?=[^,]*$)/,'.').replace(/,/g,'');else s=s.replace(/,/g,'');
+  const n=parseFloat(s)||0;return neg?-n:n},qn=it=>{const q=num(it.q);return q>0?q:1};
 const ltxt=it=>qn(it)>1&&num(it.a)?`${qn(it)} × ${money(num(it.a))} = ${money(qn(it)*num(it.a))}`:'';
 const total=()=>items.reduce((s,it)=>s+qn(it)*num(it.a),0);
 
@@ -280,7 +285,11 @@ function certHTML(){
   <div class="pill">מתעתדת להינשא בעז"ה בתאריך<br><b>${ph(v('c-wedh'),'תאריך החתונה')}</b></div>
   ${v('c-note')?`<div style="font-size:15px">${esc(v('c-note')).replace(/\n/g,'<br>')}</div>`:''}
   <div style="font-size:15px;margin-top:6px">${esc(S.cred)}</div></div>`+sign()}
-function fit(page){const b=page.querySelector('#fit');if(!b)return;let fs=b.classList.contains('cert')?18:17;b.style.fontSize=fs+'px';while(b.scrollHeight>b.clientHeight+2&&fs>12){fs-=.5;b.style.fontSize=fs+'px'}}
+function fit(page){const b=page.querySelector('#fit');if(!b)return;
+  // גוף המסמך נגמר מעל החתימה (עם תמונת חתימה החתימה גבוהה יותר) — שלא יעלו זה על זה
+  const sg=page.querySelector('.pg-sign');if(sg&&sg.offsetParent){b.style.bottom=Math.max(300,sg.offsetParent.clientHeight-sg.offsetTop+14)+'px'}
+  let fs=b.classList.contains('cert')?18:17;b.style.fontSize=fs+'px';while(b.scrollHeight>b.clientHeight+2&&fs>11){fs-=.5;b.style.fontSize=fs+'px'}
+  if(page.id==='view'){const over=b.scrollHeight>b.clientHeight+2;document.querySelectorAll('.toolong').forEach(x=>x.hidden=!over)}}
 let renderV=0;
 function render(){renderV++;const h=view==='cert'?certHTML():payHTML();for(const p of[$('view'),$('print')]){p.innerHTML=h;fit(p)}$('p-total').textContent=money(total());$('p-nobank').hidden=!!S.acc;scale()}
 function scale(){const w=$('wrap').clientWidth;$('view').style.transform=`scale(${w/794})`}
@@ -295,7 +304,12 @@ $('s-sigdel').onclick=()=>{S.sig='';store.set('settings',S);loadSet();render()};
 
 /* ---------- history ---------- */
 function snap(){const o={view,items:JSON.parse(JSON.stringify(items)),f:{}};[...PAYF,...CERTF].forEach(i=>o.f[i]=$(i).value);o.f.pb=$('p-bank').checked;o.f.pt=$('p-bit').checked;return o}
-function restore(o){[...PAYF,...CERTF].forEach(i=>{if(i in o.f)$(i).value=o.f[i]});$('p-bank').checked=o.f.pb!==false;$('p-bit').checked=!!o.f.pt;items=o.items&&o.items.length?o.items:[{d:'',a:''}];drawItems();show(o.view)}
+// פותח רק את סוג המסמך שנבחר — טופס אחר שבעבודה לא נמחק
+function restore(o,all){const pay=all||o.view!=='cert',cert=all||o.view==='cert';
+  if(pay){PAYF.forEach(i=>{if(i in o.f)$(i).value=o.f[i]});$('p-bank').checked=o.f.pb!==false;$('p-bit').checked=!!o.f.pt;items=o.items&&o.items.length?o.items:[{d:'',q:'1',a:''}];drawItems()}
+  if(cert)CERTF.forEach(i=>{if(i in o.f)$(i).value=o.f[i]});show(o.view)}
+/* טיוטה: מה שהוקלד נשמר, גם אם האפליקציה נסגרה באמצע */
+let draftT;function saveDraft(){clearTimeout(draftT);draftT=setTimeout(()=>{if(view==='pay'||view==='cert')store.set('draft',snap())},400)}
 function drawHist(){const H=store.get('hist',[]);$('hist').innerHTML=H.length?H.map((h,i)=>`<li><span>${h.view==='cert'?'אישור':'דרישה'} · ${esc(h.title)} · ${esc(h.when)}</span><button type="button" class="mini" data-h="${i}">פתיחה</button></li>`).join(''):'<li>עדיין אין מסמכים</li>'}
 $('hist').onclick=e=>{const b=e.target.closest('[data-h]');if(b)restore(store.get('hist',[])[+b.dataset.h])};
 
@@ -341,19 +355,21 @@ async function download(btn){
   if(!window.html2canvas||!window.jspdf){msg('אין חיבור לאינטרנט – נסי שוב בעוד רגע');return}
   btn.disabled=true;msg('מכינה את הקובץ…');
   try{
-    const blob=await makePdf(),name=fname();lastPdf={blob,name,att:JSON.stringify(store.get(attKey(),[]))};
+    const p=await currentPdf(),blob=p.blob,name=p.name;
+    const r=await saveFile(blob,name,'application/pdf');
+    // רק אחרי שהשמירה הצליחה: היסטוריה, לקוח ומספור
     const H=store.get('hist',[]);H.unshift(Object.assign(snap(),{title:view==='cert'?$('c-name').value||'כלה':($('p-no').value+' '+($('p-to').value||'')),when:greg(new Date())}));store.set('hist',H.slice(0,25));drawHist();
-    saveClient(kindNow());if(view==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}
-    const r=await saveFile(blob,name,'application/pdf');msg(r==='native'?'נשמר בתיקיית ההורדות ✓':'הקובץ נשמר ✓')
+    saveClient(kindNow());bumpNo();
+    msg(r==='native'?'נשמר ✓':'הקובץ נשמר ✓')
   }catch(e){msg(e&&e.code==='declined'?'השמירה בוטלה':'משהו השתבש – נסי שוב')}
   btn.disabled=false;
 }
-async function share(btn){
-  btn.disabled=true;try{if(!lastPdf||lastPdf.name!==fname()||lastPdf.att!==JSON.stringify(store.get(attKey(),[])))lastPdf={blob:await makePdf(),name:fname(),att:JSON.stringify(store.get(attKey(),[]))};await shareFile(lastPdf.blob,lastPdf.name,'application/pdf')}catch(e){if(e&&e.name!=='AbortError')msg('השיתוף לא זמין כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
+/* מספר הדרישה הבא — ומסמך חדש לא ימשיך בטעות עם המספר שכבר נשלח */
+function bumpNo(){if(view==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}}
 const canShare=NATIVE||(()=>{try{return!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'a.pdf',{type:'application/pdf'})]}))&&!(window.claude&&window.claude.use)}catch(e){return false}})();
 document.querySelectorAll('[data-share]').forEach(b=>{b.hidden=!canShare;b.onclick=()=>send('share',b)});
 document.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>download(b));
-document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{view==='cert'?newCert():newPay();msg('')});
+document.querySelectorAll('[data-new]').forEach(b=>b.onclick=()=>{view==='cert'?newCert():newPay();msg('');saveDraft()});
 
 /* ---------- clients, contacts, sending ---------- */
 const CF={pay:{name:'p-to',contact:'p-contact',tel:'p-tel',mail:'p-mail',hp:'p-hp'},cert:{name:'c-name',tel:'c-tel',mail:'c-mail',id:'c-id',birth:'c-birth'}};
@@ -381,9 +397,12 @@ async function send(ch,btn){const kind=kindNow(),f=CF[kind],tel=$(f.tel).value.t
   try{const p=await currentPdf(),text=sendText(kind);
     if(NATIVE){const b=await b64(p.blob);if(ch==='wa')window.Android.sendWhatsApp(b,p.name,intl(tel),text);else if(ch==='mail')window.Android.sendEmail(b,p.name,mail,p.name.replace(/\.pdf$/,''),text);else window.Android.shareFile(b,p.name,'application/pdf')}
     else await shareFile(p.blob,p.name,'application/pdf');
-    saveClient(kind);if(kind==='pay'&&+$('p-no').value>=S.nextNo){S.nextNo=+$('p-no').value+1;store.set('settings',S)}
+    saveClient(kind);bumpNo();
     logSent(kind,ch);msg('')}
-  catch(e){if(e&&e.name!=='AbortError')msg('השליחה לא זמינה כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
+  catch(e){
+    // הכנת הקובץ ארכה והדפדפן כבר לא מאשר שיתוף בלי לחיצה חדשה — הקובץ מוכן, לחיצה נוספת תשתף מיד
+    if(e&&e.name==='NotAllowedError')msg('הקובץ מוכן – לחצי שוב על השליחה');
+    else if(e&&e.name!=='AbortError')msg('השליחה לא זמינה כאן – הורידי את הקובץ ושלחי אותו')}btn.disabled=false}
 document.querySelectorAll('[data-send]').forEach(b=>{b.onclick=()=>send(b.dataset.send,b);b.hidden=!NATIVE});
 if(!NATIVE&&!canShare)document.querySelectorAll('.send>.lab:first-child,.send>.btns').forEach(el=>el.hidden=true);
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-again],[data-reopen]');if(!a)return;const x=store.get('sent',[])[+(a.dataset.again||a.dataset.reopen)];if(!x)return;restore(x);await document.fonts.ready;if(a.dataset.again){const b=document.querySelector(`#f-${x.kind} [data-send="${x.ch==='share'?'wa':x.ch}"]`);if(x.ch==='share')send('share',a);else send(x.ch,b)}});
@@ -391,10 +410,10 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-agai
 /* ---------- tabs ---------- */
 function show(v){const prev=view;view=v==='set'?(prev==='docs'?'pay':prev):v;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));['pay','cert','docs','set'].forEach(k=>$('f-'+k).hidden=k!==v);document.querySelector('main').classList.toggle('wide',v==='docs');if(v==='docs')view='docs';if(v==='set')drawHist();render()}
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
-for(const f of['f-pay','f-cert']){$(f).addEventListener('input',render);$(f).addEventListener('change',render);$(f).addEventListener('submit',e=>e.preventDefault())}
+for(const f of['f-pay','f-cert']){$(f).addEventListener('input',render);$(f).addEventListener('change',render);$(f).addEventListener('input',saveDraft);$(f).addEventListener('change',saveDraft);$(f).addEventListener('submit',e=>e.preventDefault())}
 $('f-set').addEventListener('submit',e=>e.preventDefault());$('f-docs').addEventListener('submit',e=>e.preventDefault());
 
-loadSet();newCert();newPay();drawItems();show('pay');loadDocs();drawClients();drawSent();
+loadSet();newCert();newPay();drawItems();show('pay');{const d=store.get('draft',null);if(d&&d.f)restore(d,true)}loadDocs();drawClients();drawSent();
 document.fonts.ready.then(render);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!NATIVE)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }

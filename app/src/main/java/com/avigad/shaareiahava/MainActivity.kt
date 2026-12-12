@@ -133,7 +133,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (web.canGoBack()) web.goBack() else finish() }
+            // אחרי מעבר לעותק המובנה (אין רשת) ההיסטוריה מכילה את דף השגיאה — יוצאים במקום לחזור אליו
+            override fun handleOnBackPressed() { if (!usingLocal && web.canGoBack()) web.goBack() else finish() }
         })
 
         web.loadUrl(REMOTE_URL + "?t=" + (System.currentTimeMillis() / 60000))
@@ -179,7 +180,8 @@ class MainActivity : AppCompatActivity() {
                     val f = File(dir, file).apply { writeBytes(bytes) }
                     FileProvider.getUriForFile(this@MainActivity, "$packageName.files", f)
                 }
-                toast("נשמר בהורדות › שערי אהבה")
+                // באנדרואיד 8-9 הקובץ נשמר בתיקייה של האפליקציה, לא בהורדות
+                toast(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "נשמר בהורדות › שערי אהבה" else "הקובץ נפתח. כדי לשמור עותק קבוע – ׳שיתוף׳ ושמירה")
                 openFile(uri, mime)
             } catch (e: Exception) {
                 toast("השמירה נכשלה – נסי ׳שיתוף׳ במקום")
