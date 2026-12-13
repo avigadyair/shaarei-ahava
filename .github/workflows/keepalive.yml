@@ -1,0 +1,20 @@
+# Keeps the free Supabase sync project awake (free projects pause after about a week with no requests).
+name: Keep sync awake
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping
+        run: |
+          K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5bXZud3h2b29vdXd0ZnN2cnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzc5MzgsImV4cCI6MjExMjc1MzkzOH0.JZvH1jwYiwgTjgOoZBhLSCkfGdYmDMaRhkghK8BIvVI'
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://kymvnwxvooouwtfsvrue.supabase.co/rest/v1/rpc/sa_open \
+            -H "apikey: $K" -H "Authorization: Bearer $K" -H 'Content-Type: application/json' \
+            -d '{"k":"keepalive-ping-not-a-real-sync-code","make":false}')
+          echo "HTTP $code"
+          # 400 means the database answered (unknown code), which is what we want
+          [ "$code" = 400 ] || [ "$code" = 200 ]
