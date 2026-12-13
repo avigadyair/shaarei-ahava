@@ -201,6 +201,15 @@ table.items th.ds{text-align:right}table.items th.n,table.items td.n{text-align:
     <p class="hint" style="margin:0 0 8px">קובץ אחד עם הפרטים, החתימה, הלקוחות, המסמכים האחרונים והתעודות שהוספת. אפשר לשחזר ממנו בטלפון חדש, או להעביר בין האתר לאפליקציה.</p>
     <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="mini" id="bk-out">שמירת גיבוי</button><label class="mini" style="display:inline-flex;align-items:center">שחזור מגיבוי<input type="file" id="bk-in" hidden></label></div>
     <p class="hint" id="bk-msg" role="status" style="margin:6px 0 0"></p>
+    <h3 style="margin:18px 0 4px">סנכרון בין מכשירים</h3>
+    <p class="hint" style="margin:0 0 8px">הפרטים, החתימה, הלקוחות, המסמכים האחרונים והתעודות נשמרים גם בענן ומתעדכנים בכל מכשיר שמחובר עם אותו קוד. את הקוד שומרים לעצמך בלבד, כי מי שיש לו אותו רואה את הנתונים.</p>
+    <div id="sy-off"><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="mini" id="sy-new">הפעלת סנכרון במכשיר הראשון</button></div>
+      <p class="hint" style="margin:10px 0 4px">יש לך כבר קוד ממכשיר אחר? מדביקים אותו כאן:</p>
+      <div class="row" style="gap:8px;align-items:center"><input id="sy-in" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-…" style="flex:1;min-width:0"><button type="button" class="mini" id="sy-join">חיבור</button></div></div>
+    <div id="sy-on" hidden><p class="hint" style="margin:0 0 6px">קוד הסנכרון של המכשיר הזה:</p>
+      <p dir="ltr" id="sy-code" style="font:600 13px/1.5 monospace;user-select:all;-webkit-user-select:all;word-break:break-all;margin:0 0 8px;text-align:center"></p>
+      <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="mini" id="sy-copy">העתקת הקוד</button><a class="mini" id="sy-wa" target="_blank" rel="noopener" style="text-decoration:none;display:inline-flex;align-items:center">שליחה לעצמי בוואטסאפ</a><button type="button" class="mini" id="sy-now">לסנכרן עכשיו</button><button type="button" class="mini" id="sy-off-btn">ניתוק המכשיר</button></div></div>
+    <p class="hint" id="sy-msg" role="status" style="margin:6px 0 0"></p>
   </form>
 </section>
 <section class="stage" aria-label="תצוגה מקדימה">
@@ -440,6 +449,74 @@ $('bk-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)
   loadSet();render();loadDocs();drawClients();drawSent();drawHist();
   m.textContent='השחזור הסתיים'+(n?`, כולל ${n} תעודות.`:'.')};
 loadSet();newCert();newPay();drawItems();show('pay');{const d=store.get('draft',null);if(d&&d.f)restore(d,true)}loadDocs();drawClients();drawSent();
+/* ---------- sync between devices (Supabase, by a private sync code) ---------- */
+const SB='https://kymvnwxvooouwtfsvrue.supabase.co',SBK='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt5bXZud3h2b29vdXd0ZnN2cnVlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcxNzc5MzgsImV4cCI6MjExMjc1MzkzOH0.JZvH1jwYiwgTjgOoZBhLSCkfGdYmDMaRhkghK8BIvVI';
+const SY_KEYS=['settings','clients','hist','sent'],SY_AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rawSet=store.set.bind(store),rawDel=idb.del;
+let SY=store.get('sync',null);if(SY&&!SY.key)SY=null;let syBusy=false,syAgain=false,syT=0;
+const sySave=()=>rawSet('sync',SY);
+store.set=(k,v)=>{rawSet(k,v);if(SY&&SY_KEYS.includes(k)){if(!SY.dirty.includes(k))SY.dirty.push(k);sySave();sySoon()}};
+idb.del=async id=>{const r=await rawDel(id);if(SY){if(!SY.gone.includes(id))SY.gone.push(id);sySave();sySoon()}return r};
+async function rpc(fn,args){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+  try{const r=await fetch(`${SB}/rest/v1/rpc/${fn}`,{method:'POST',signal:c.signal,headers:{apikey:SBK,Authorization:'Bearer '+SBK,'Content-Type':'application/json'},body:JSON.stringify(args)});
+    const j=await r.json().catch(()=>null);if(!r.ok){const e=new Error((j&&j.message)||('http '+r.status));e.server=true;throw e}return j}
+  finally{clearTimeout(t)}}
+const syNorm=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const syFmt=k=>k.match(/.{1,4}/g).join('-');
+function syNewKey(){const u=new Uint8Array(32);crypto.getRandomValues(u);return[...u].map(b=>SY_AB[b&31]).join('')}
+const syUniq=(a,n)=>{const seen=new Set();return a.filter(x=>{const k=JSON.stringify(x);if(seen.has(k))return false;seen.add(k);return true}).slice(0,n)};
+function syMerge(k,mine,theirs){
+  if(k==='clients'){const key=c=>c.kind+'|'+c.name,L=[...(mine||[])];(theirs||[]).forEach(c=>{if(c&&c.name&&!L.some(h=>key(h)===key(c)))L.push(c)});return L.slice(0,300)}
+  if(k==='hist')return syUniq([...(mine||[]),...(theirs||[])],25);
+  if(k==='sent')return syUniq([...(mine||[]),...(theirs||[])],60);
+  return mine}
+const syTime=()=>new Date().toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+function syShow(msg){const on=!!SY;$('sy-off').hidden=on;$('sy-on').hidden=!on;
+  if(on){$('sy-code').textContent=syFmt(SY.key);$('sy-wa').href='https://wa.me/?text='+encodeURIComponent('קוד הסנכרון של שערי אהבה (לא לשתף): '+syFmt(SY.key))}
+  if(msg!==undefined)$('sy-msg').textContent=msg}
+function sySoon(ms=2500){clearTimeout(syT);syT=setTimeout(syRun,ms)}
+async function syRun(){if(!SY)return;if(syBusy){syAgain=true;return}syBusy=true;const K=SY.key;let changed=false,docsChanged=false;
+  try{
+    for(const id of[...SY.gone]){await rpc('sa_del_doc',{k:K,doc:id});SY.gone=SY.gone.filter(x=>x!==id);sySave()}
+    const r=await rpc('sa_pull',{k:K,since:SY.since||null});if(!SY||SY.key!==K)return;
+    for(const row of r.kv||[]){
+      if(row.key==='nextNo'){if(+row.value>(+S.nextNo||1)){S.nextNo=+row.value;rawSet('settings',S);changed=true}continue}
+      if(!SY_KEYS.includes(row.key)||(SY.at[row.key]&&row.at<=SY.at[row.key]))continue;
+      const mine=store.get(row.key,null);let v=SY.dirty.includes(row.key)?syMerge(row.key,mine,row.value):row.value;
+      if(row.key==='settings'){if(!v||typeof v!=='object')continue;v=Object.assign({},DEF,v,{nextNo:Math.max(+S.nextNo||1,+v.nextNo||1)});S=v}
+      if(JSON.stringify(v)!==JSON.stringify(mine)){rawSet(row.key,v);changed=true}}
+    for(const k of[...SY.dirty]){SY.dirty=SY.dirty.filter(x=>x!==k);sySave();try{SY.at[k]=await rpc('sa_put',{k:K,key:k,value:store.get(k,null)});sySave()}catch(e){if(!SY.dirty.includes(k))SY.dirty.push(k);sySave();throw e}}
+    const n=await rpc('sa_max_no',{k:K,n:+S.nextNo||1});if(+n>(+S.nextNo||1)){S.nextNo=+n;rawSet('settings',S);changed=true}
+    let mine=[];try{mine=await idb.all()}catch(e){}
+    const have=new Map(mine.map(d=>[d.id,d])),remote=new Map((r.docs||[]).map(d=>[d.id,d]));
+    for(const rd of remote.values()){
+      if(rd.deleted){if(have.has(rd.id)){await rawDel(rd.id);docsChanged=true}continue}
+      if(have.has(rd.id)||SY.gone.includes(rd.id))continue;
+      const data=await rpc('sa_get_doc',{k:K,doc:rd.id});if(!data)continue;
+      const bin=atob(data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      const m=rd.meta||{};await idb.put({id:rd.id,name:String(m.name||'תעודה'),ext:m.ext||'',type:m.type||'application/octet-stream',added:+m.added||Date.now(),blob:new Blob([u],{type:m.type||''})});docsChanged=true}
+    for(const d of mine)if(!remote.has(d.id))await rpc('sa_put_doc',{k:K,doc:d.id,meta:{name:d.name,ext:d.ext,type:d.type,added:d.added},data:await b64(d.blob)});
+    SY.since=r.now;SY.last=Date.now();sySave();
+    if(changed){loadSet();drawClients();drawSent();drawHist();if(view==='pay'&&+$('p-no').value<S.nextNo&&!$('p-to').value.trim())$('p-no').value=String(S.nextNo).padStart(4,'0');render()}
+    if(docsChanged)loadDocs();
+    syShow('מסונכרן. עודכן לאחרונה ב־'+syTime()+'.')}
+  catch(e){if(e.server&&/unknown key/.test(e.message)){syShow('הקוד הזה לא קיים יותר בענן. אפשר לנתק ולהפעיל מחדש.')}
+    else syShow(navigator.onLine===false?'אין כרגע אינטרנט. אסנכרן כשיחזור.':'לא הצלחתי להתחבר לענן. אנסה שוב בעוד דקה. אם זה חוזר, ייתכן שסינון האינטרנט חוסם את supabase.co.')}
+  finally{syBusy=false;if(syAgain){syAgain=false;sySoon(500)}}}
+async function syStart(key,make){const m=$('sy-msg');m.textContent=make?'מפעילה סנכרון…':'מתחברת…';
+  try{await rpc('sa_open',{k:key,make})}
+  catch(e){m.textContent=e.server&&/unknown key|bad key/.test(e.message)?'הקוד לא נמצא. כדאי לבדוק שהעתקת את כולו.':'לא הצלחתי להתחבר לענן. כדאי לבדוק את האינטרנט ולנסות שוב.';return}
+  // first device uploads everything; a joining device keeps the cloud's details and adds its own lists and certificates
+  SY={key,since:null,at:{},gone:[],dirty:make?SY_KEYS.filter(k=>store.get(k,null)!=null):['clients','hist','sent'].filter(k=>store.get(k,null)!=null)};sySave();syShow();await syRun()}
+$('sy-new').onclick=()=>syStart(syNewKey(),true);
+$('sy-join').onclick=()=>{const k=syNorm($('sy-in').value);if(k.length<32){$('sy-msg').textContent='הקוד קצר מדי. צריך להדביק את כל הקוד.';return}$('sy-in').value='';syStart(k,false)};
+$('sy-now').onclick=()=>{$('sy-msg').textContent='מסנכרנת…';syRun()};
+$('sy-copy').onclick=async()=>{try{await navigator.clipboard.writeText(syFmt(SY.key));$('sy-msg').textContent='הקוד הועתק.'}catch(e){const r=document.createRange();r.selectNodeContents($('sy-code'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('sy-msg').textContent='סימנתי את הקוד. אפשר ללחוץ עליו לחיצה ארוכה ולבחור העתקה.'}};
+$('sy-off-btn').onclick=()=>{if(!confirm('לנתק את המכשיר הזה מהסנכרון? הנתונים יישארו גם כאן וגם בענן. כדי לחזור צריך את הקוד.'))return;SY=null;rawSet('sync',null);syShow('המכשיר נותק מהסנכרון.')};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&SY)sySoon(300)});
+setInterval(()=>{if(!document.hidden&&SY)syRun()},60000);
+window.addEventListener('online',()=>{if(SY)sySoon(500)});
+syShow(SY?'':undefined);if(SY)sySoon(800);
 document.fonts.ready.then(render);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!NATIVE)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
